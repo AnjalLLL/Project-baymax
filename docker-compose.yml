@@ -1,6 +1,8 @@
 x-app: &app
   build: .
   env_file: .env
+  environment:
+    DATABASE_URL: postgres://baymax:${POSTGRES_PASSWORD}@db:5432/baymax
   depends_on:
     db: { condition: service_healthy }
     redis: { condition: service_started }
@@ -10,7 +12,7 @@ services:
     image: postgres:17
     environment:
       POSTGRES_USER: baymax
-      POSTGRES_PASSWORD: baymax
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: baymax
     volumes: [pgdata:/var/lib/postgresql/data]
     ports: ["5432:5432"]

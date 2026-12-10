@@ -12,13 +12,13 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_USER: baymax
-          POSTGRES_PASSWORD: baymax
+          POSTGRES_HOST_AUTH_METHOD: trust  # throwaway CI database, no password needed
           POSTGRES_DB: baymax
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U baymax" --health-interval 2s --health-retries 20
     env:
-      DATABASE_URL: postgres://baymax:baymax@localhost:5432/baymax
+      DATABASE_URL: postgres://baymax@localhost:5432/baymax
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
