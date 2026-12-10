@@ -10,9 +10,9 @@ x-app: &app
 services:
   db:
     image: postgres:17
+    env_file: .env  # POSTGRES_PASSWORD; the image refuses to start if it is empty
     environment:
       POSTGRES_USER: baymax
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: baymax
     volumes: [pgdata:/var/lib/postgresql/data]
     ports: ["5432:5432"]
