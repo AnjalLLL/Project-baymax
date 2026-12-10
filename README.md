@@ -35,7 +35,7 @@ Views stay thin; every seat state change goes through `apps/bookings/services.py
 With Docker:
 
 ```bash
-cp .env.example .env    # set DJANGO_SECRET_KEY
+cp .env.example .env    # set DJANGO_SECRET_KEY and POSTGRES_PASSWORD
 docker compose up --build
 docker compose exec web python manage.py createsuperuser
 ```
@@ -45,6 +45,7 @@ App: http://localhost:8080 · API docs: http://localhost:8080/api/docs · Admin:
 Locally (needs Postgres on :5432, e.g. `docker compose up db redis`):
 
 ```bash
+export DATABASE_URL=postgres://baymax:<your POSTGRES_PASSWORD>@localhost:5432/baymax
 uv sync
 uv run python manage.py migrate
 uv run python manage.py runserver

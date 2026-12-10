@@ -1,6 +1,8 @@
 x-app: &app
   build: .
   env_file: .env
+  environment:
+    DATABASE_URL: postgres://baymax:${POSTGRES_PASSWORD}@db:5432/baymax
   depends_on:
     db: { condition: service_healthy }
     redis: { condition: service_started }
@@ -8,9 +10,9 @@ x-app: &app
 services:
   db:
     image: postgres:17
+    env_file: .env  # POSTGRES_PASSWORD; the image refuses to start if it is empty
     environment:
       POSTGRES_USER: baymax
-      POSTGRES_PASSWORD: baymax
       POSTGRES_DB: baymax
     volumes: [pgdata:/var/lib/postgresql/data]
     ports: ["5432:5432"]
