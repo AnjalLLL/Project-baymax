@@ -1,70 +1,71 @@
-[![Build Status](https://travis-ci.org/Automattic/_s.svg?branch=master)](https://travis-ci.org/Automattic/_s)
+# Project Baymax: concurrent ticket booking
 
-_s
-===
+A Django ticket booking system built to answer one question: **when thousands of people click
+"Book seat A12" at the same moment, how do you make sure exactly one gets it?**
 
-Hi. I'm a starter theme called `_s`, or `underscores`, if you like. I'm a theme meant for hacking so don't use me as a Parent Theme. Instead try turning me into the next, most awesome, WordPress theme out there. That's what I'm here for.
+## How concurrency is handled
 
-My ultra-minimal CSS might make me look like theme tartare but that means less stuff to get in your way when you're designing your awesome theme. Here are some of the other more interesting things you'll find here:
+| Layer | What it does | Where |
+|---|---|---|
+| Database constraints | Postgres refuses a second confirmed booking for a seat, even if app code has a bug | `apps/bookings/models.py` |
+| Row locks | `select_for_update(nowait=True)` lets one request hold a seat; the others fail fast with 409 | `apps/bookings/services.py` |
+| Time-limited holds | A hold lasts `SEAT_HOLD_MINUTES`; expired holds count as free and a Celery beat job releases them | `services.py`, `tasks.py` |
+| Idempotency keys | Retries and double clicks with the same `Idempotency-Key` return the same booking | `services.confirm_booking` |
+| Rate limiting | Nginx limits hold and book calls per IP before they reach Django | `docker/nginx.conf` |
 
-* A modern workflow with a pre-made command-line interface to turn your project into a more pleasant experience.
-* A just right amount of lean, well-commented, modern, HTML5 templates.
-* A custom header implementation in `inc/custom-header.php`. Just add the code snippet found in the comments of `inc/custom-header.php` to your `header.php` template.
-* Custom template tags in `inc/template-tags.php` that keep your templates clean and neat and prevent code duplication.
-* Some small tweaks in `inc/template-functions.php` that can improve your theming experience.
-* A script at `js/navigation.js` that makes your menu a toggled dropdown on small screens (like your phone), ready for CSS artistry. It's enqueued in `functions.php`.
-* 2 sample layouts in `sass/layouts/` made using CSS Grid for a sidebar on either side of your content. Just uncomment the layout of your choice in `sass/style.scss`.
-Note: `.no-sidebar` styles are automatically loaded.
-* Smartly organized starter CSS in `style.css` that will help you to quickly get your design off the ground.
-* Full support for `WooCommerce plugin` integration with hooks in `inc/woocommerce.php`, styling override woocommerce.css with product gallery features (zoom, swipe, lightbox) enabled.
-* Licensed under GPLv2 or later. :) Use it to make something cool.
+Proof: `tests/test_concurrency.py` releases 30 threads at the same instant against one seat and
+asserts exactly one wins.
 
-Installation
----------------
+## Architecture
 
-### Requirements
-
-`_s` requires the following dependencies:
-
-- [Node.js](https://nodejs.org/)
-- [Composer](https://getcomposer.org/)
-
-### Quick Start
-
-Clone or download this repository, change its name to something else (like, say, `megatherium-is-awesome`), and then you'll need to do a six-step find and replace on the name in all the templates.
-
-1. Search for `'_s'` (inside single quotations) to capture the text domain and replace with: `'megatherium-is-awesome'`.
-2. Search for `_s_` to capture all the functions names and replace with: `megatherium_is_awesome_`.
-3. Search for `Text Domain: _s` in `style.css` and replace with: `Text Domain: megatherium-is-awesome`.
-4. Search for <code>&nbsp;_s</code> (with a space before it) to capture DocBlocks and replace with: <code>&nbsp;Megatherium_is_Awesome</code>.
-5. Search for `_s-` to capture prefixed handles and replace with: `megatherium-is-awesome-`.
-6. Search for `_S_` (in uppercase) to capture constants and replace with: `MEGATHERIUM_IS_AWESOME_`.
-
-Then, update the stylesheet header in `style.css`, the links in `footer.php` with your own information and rename `_s.pot` from `languages` folder to use the theme's slug. Next, update or delete this readme.
-
-### Setup
-
-To start using all the tools that come with `_s`  you need to install the necessary Node.js and Composer dependencies :
-
-```sh
-$ composer install
-$ npm install
+```
+config/            settings (base/dev/test/prod), urls, API root, Celery app
+apps/accounts/     custom User model
+apps/events/       Event, Seat, public seat map API
+apps/bookings/     Booking model, services.py (all booking rules), API, Celery tasks
+tests/             unit, API and concurrency tests (pytest)
+loadtest/          Locust load test
+docker/            Nginx config
 ```
 
-### Available CLI commands
+Views stay thin; every seat state change goes through `apps/bookings/services.py`.
 
-`_s` comes packed with CLI commands tailored for WordPress theme development :
+## Run it
 
-- `composer lint:wpcs` : checks all PHP files against [PHP Coding Standards](https://developer.wordpress.org/coding-standards/wordpress-coding-standards/php/).
-- `composer lint:php` : checks all PHP files for syntax errors.
-- `composer make-pot` : generates a .pot file in the `languages/` directory.
-- `npm run compile:css` : compiles SASS files to css.
-- `npm run compile:rtl` : generates an RTL stylesheet.
-- `npm run watch` : watches all SASS files and recompiles them to css when they change.
-- `npm run lint:scss` : checks all SASS files against [CSS Coding Standards](https://developer.wordpress.org/coding-standards/wordpress-coding-standards/css/).
-- `npm run lint:js` : checks all JavaScript files against [JavaScript Coding Standards](https://developer.wordpress.org/coding-standards/wordpress-coding-standards/javascript/).
-- `npm run bundle` : generates a .zip archive for distribution, excluding development and system files.
+With Docker:
 
-Now you're ready to go! The next step is easy to say, but harder to do: make an awesome WordPress theme. :)
+```bash
+cp .env.example .env    # set DJANGO_SECRET_KEY
+docker compose up --build
+docker compose exec web python manage.py createsuperuser
+```
 
-Good luck!
+App: http://localhost:8080 · API docs: http://localhost:8080/api/docs · Admin: /admin
+
+Locally (needs Postgres on :5432, e.g. `docker compose up db redis`):
+
+```bash
+uv sync
+uv run python manage.py migrate
+uv run python manage.py runserver
+uv run pytest
+```
+
+## API
+
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/api/events/` | public |
+| GET | `/api/events/{id}/seats` | public |
+| POST | `/api/seats/{id}/hold` | login |
+| POST | `/api/seats/{id}/book` + `Idempotency-Key` header | login |
+
+## Roadmap
+
+- [ ] JWT auth for the API
+- [ ] Live seat map over WebSockets (Django Channels)
+- [ ] Redis waiting room for sale openings
+- [ ] Standing-room tickets with an atomic counter
+- [ ] Optimistic vs pessimistic locking benchmark
+- [ ] Locust results (RPS, p95, overbookings = 0) in this README
+- [ ] HTMX + Tailwind booking screens
