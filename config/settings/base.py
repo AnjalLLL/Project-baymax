@@ -52,9 +52,7 @@ TEMPLATES = [
 
 # PostgreSQL only: row locks (select_for_update) and partial unique constraints need it.
 DATABASES = {
-    "default": dj_database_url.config(
-        default="postgres://localhost:5432/baymax", conn_max_age=60
-    )
+    "default": dj_database_url.config(default="postgres://localhost:5432/baymax", conn_max_age=60)
 }
 
 AUTH_USER_MODEL = "accounts.User"
