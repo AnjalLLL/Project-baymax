@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: baymax
+          POSTGRES_PASSWORD: baymax
+          POSTGRES_DB: baymax
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U baymax" --health-interval 2s --health-retries 20
+    env:
+      DATABASE_URL: postgres://baymax:baymax@localhost:5432/baymax
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run python manage.py makemigrations --check --dry-run
+      - run: uv run pytest -q

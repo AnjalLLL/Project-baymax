@@ -1,0 +1,34 @@
+[project]
+name = "project-baymax"
+version = "0.1.0"
+description = "Concurrent ticket booking system: no double bookings under load"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=5.2,<6",
+    "django-ninja>=1.8.0",
+    "psycopg[binary]>=3.2",
+    "dj-database-url>=2.2",
+    "celery[redis]>=5.4",
+    "gunicorn>=23",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-django>=4.9",
+    "ruff>=0.6",
+    "locust>=2.31",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
